@@ -138,8 +138,8 @@ Chromium apps.
   between a first press and the end of that session.
 
 On a first press the observer does three things and nothing else: starts the
-session, records two numbers it already has or can read in one call (the focus
-generation of 6.5 and the pasteboard change count), and enables the interceptor.
+session, records two things it already has or can read in one call (the cached focused
+element reference of 6.5 and the pasteboard change count), and enables the interceptor.
 No clipboard content is read, no accessibility query is made, nothing is posted.
 
 - If the interceptor also receives the first-press event (same timestamp) it
@@ -171,7 +171,7 @@ removed as soon as the Accessibility permission is revoked.
 | Later qualifying Cmd+V, session passive or ended | Native. |
 | Auto-repeat of V | Native. Session goes passive (frozen if a step ran). |
 | Any other key-down, any other modifier change | Native. Session ends. |
-| Mouse-down, frontmost app change, focus change (6.5) | Session ends. |
+| Mouse-down, frontmost app change | Session ends. |
 | 3 s since the last qualifying press | Session ends. |
 | Command flag clears | Session ends; hold ends. |
 
@@ -187,7 +187,7 @@ The worker evaluates these in order; the first failing check decides.
 | D4 | **What was just pasted is text**: guaranteed by the recording rule (6.8), re-asserted here as a backstop | history metadata |
 | D5 | **An older entry exists** | history |
 | D6 | **Focus is in a text input**: the frontmost app's focused element has a whitelisted role (6.5), answered within 100 ms | control role, subrole |
-| D7 | **Focus has not moved since the first press**: focus generation (6.5) unchanged; on later steps the focused element is also the same element as at the first step | counter, element identity |
+| D7 | **Focus has not moved since the first press**: the focused element is the element cached before the first press (6.5), and on later steps the first step's element | element identity |
 | D8 | First step only: the clipboard snapshot (6.7) completes within its budget | clipboard |
 | D9 | Immediately before posting: D1 again | internal state |
 
@@ -271,14 +271,14 @@ Cost, for the README: these apps maintain an accessibility tree while enabled,
 as with a screen reader or text expander; cycling is unavailable for 1–3 s after
 first activation. The overhead has not been measured.
 
-**Focus generation.** On app activation PasteBack registers an accessibility
-observer on that app for "focused element changed" and "focused window changed".
-Each notification, and each app activation, increments a counter and ends any
-session. The first press records the counter; D7 compares it. This ties the
-control checked at D6 to the control the first paste went into, without any
-query at the first press and without reading content. Milestone 0 must confirm
-that Chrome and Electron deliver these notifications; where they do not, D7
-falls back to "later steps only" and the gap is a listed limitation.
+**Focus identity** (revised after milestone 0, see `docs/milestone-0.md`). On app
+activation PasteBack registers an accessibility observer on that app for
+"focused element changed" and "focused window changed". On each notification it
+re-reads which element is focused and caches the reference (not its content).
+The first press copies the cached reference; D7 requires the element queried at
+D6 to be that same element, and later steps to be on the first step's element.
+Notifications themselves do not end a session: native text views post them on
+every paste. If nothing was cached, D7 applies to later steps only.
 
 **Key resolution.** The key codes for "v" and "z" are resolved from the current
 keyboard layout with the Command modifier applied (layouts such as
@@ -286,10 +286,11 @@ keyboard layout with the Command modifier applied (layouts such as
 changes. If either cannot be resolved, cycling is off. Posting the wrong key
 would be an arbitrary Cmd shortcut, so this is covered by tests.
 
-**Candidate hardening, verify in milestone 0 before adopting:**
+**Read-only fields** (adopted after milestone 0): D6 also requires the focused
+element's `AXValue` attribute to be reported settable. This reads no content.
 
-- Require the focused element's `AXValue` to be reported settable (rejects
-  read-only fields without reading them).
+**Candidate hardening, not yet verified:**
+
 - Input-method composition: if an input method is active and the last key-down
   before the first press was a composing key with no commit key after it, do not
   start a session. First test what Notes and Chrome actually do with Cmd+V and
@@ -412,7 +413,7 @@ Menu bar icon only; no Dock icon; no windows except permission help.
 | modifies, swallows or delays the event | Never (listen-only tap) |
 | reads clipboard content, writes the clipboard | No |
 | queries accessibility, posts events | No |
-| does | Sets a state flag, copies two integers (focus generation, pasteboard change count), enables the interceptor |
+| does | Sets a state flag, copies a cached element reference and the pasteboard change count, enables the interceptor |
 
 Background activity not tied to a paste: the observer tap sees every key press;
 the change count is polled; on app activation accessibility is activated and a
