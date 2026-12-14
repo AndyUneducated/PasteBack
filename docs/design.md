@@ -263,8 +263,10 @@ either holds:
 when they believe an assistive tool is present. Whenever an app becomes
 frontmost, and again after any D6 failure in such an app, PasteBack sets
 `AXManualAccessibility` on the app element (errors ignored) and issues one
-focused-element query. `AXEnhancedUserInterface` is never set (it disturbs
-window managers and animations). Chromium may switch accessibility off again
+focused-element query. If the app rejected that switch and still reports no
+focused element at all, PasteBack sets `AXEnhancedUserInterface` as a fallback:
+Chromium apps that are not Electron (Microsoft Teams) react only to it. It can
+disturb window managers and animations, hence fallback only. Chromium may switch accessibility off again
 after a period without queries; re-activation on app activation covers that, and
 a failed D6 is always safe.
 

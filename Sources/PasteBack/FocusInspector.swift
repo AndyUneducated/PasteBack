@@ -43,8 +43,15 @@ final class FocusInspector: @unchecked Sendable {
     private func activateAccessibility(pid: pid_t) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, Self.queryTimeout)
-        // The documented Electron switch. Other apps reject it; that is fine.
-        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        // The documented Electron switch. Native apps reject it; that is fine.
+        let manual = AXUIElementSetAttributeValue(app, AccessibilitySwitch.manual as CFString, kCFBooleanTrue)
+        // Fallback for Chromium apps that are not Electron (Microsoft Teams):
+        // only when the app still reports no focused element at all. The app
+        // may answer with an error and switch accessibility on regardless.
+        if AccessibilitySwitch.needsEnhancedFallback(manualAccepted: manual == .success,
+                                                     reportsFocusedElement: focusedElement(pid: pid) != nil) {
+            AXUIElementSetAttributeValue(app, AccessibilitySwitch.enhanced as CFString, kCFBooleanTrue)
+        }
     }
 
     /// Stops watching focus changes (Enabled switched off).

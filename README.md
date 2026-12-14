@@ -165,7 +165,7 @@ Only what has actually been checked on macOS 27.2.
 | Claude desktop (Electron) | Works | Driven with synthetic key presses, once |
 | Terminal | Stands aside (excluded on purpose): native repeated paste | Driven with synthetic key presses, once |
 | Finder | Stands aside: native paste | Driven with synthetic key presses, once |
-| Microsoft Teams | Not recognised: native repeated paste | Driven with synthetic key presses, once |
+| Microsoft Teams | Works | Driven with synthetic key presses, twice, in an empty compose box |
 
 ## Limitations
 
@@ -183,10 +183,12 @@ this goes wrong, not all of them.
   along with the paste. Not verified either way.
 - **Terminals** are excluded, but a terminal embedded in another app is only
   detected when it is xterm.js based, and that detection is unverified.
-- **Apps that are not recognised** (Microsoft Teams, Google Docs' canvas,
-  games): nothing breaks, cycling just does not happen.
+- **Apps that are not recognised** (Google Docs' canvas, games): nothing breaks, cycling just does not happen.
 - **Chromium and Electron apps** are asked to expose accessibility information
   while PasteBack runs, as a screen reader would; this costs them some work.
+  An app that rejects the Electron switch and reports no focused element
+  (Microsoft Teams) gets `AXEnhancedUserInterface` instead, which some window
+  managers handle poorly: resizing that app's windows may be slow or jumpy.
   Cycling is unavailable for a few seconds after such an app first comes to
   the front.
 - **Text only.** Images and files are not kept; with one on the clipboard,

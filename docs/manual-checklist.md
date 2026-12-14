@@ -17,7 +17,7 @@ Setup: copy three different short texts, A then B then C.
 | 7 | An Electron app (Cursor, VS Code, Slack, Claude) | Hold Cmd, V V V, at least 3 s after switching to it | A |
 | 8 | Chrome after it sat idle in the foreground for 2 minutes | Hold Cmd, V V | B |
 | 9 | Chrome rich editor (Gmail compose, Notion) | Hold Cmd, V V | B, nothing left over |
-| 10 | Microsoft Teams, Word | Hold Cmd, V V | Either B, or native double paste. Never anything else removed |
+| 10 | Microsoft Teams, Word | Hold Cmd, V V | B in Teams (allow a few seconds after Teams first comes to the front). Word: either B, or native double paste. Never anything else removed |
 | 11 | Finder file list | Hold Cmd, V V | Native |
 | 12 | Terminal; an editor's built-in terminal | Hold Cmd, V V | Native double paste, no replacement |
 | 13 | A password field | Hold Cmd, V V | Native |

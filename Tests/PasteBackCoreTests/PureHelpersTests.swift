@@ -92,3 +92,12 @@ import Testing
         #expect(KeyCodeSearch.keyCode(producing: "v") { $0 == 47 ? "V" : nil } == 47)
     }
 }
+
+@Suite struct AccessibilitySwitchTests {
+    @Test func fallbackOnlyWhenManualRejectedAndNoFocusReported() {
+        #expect(AccessibilitySwitch.needsEnhancedFallback(manualAccepted: false, reportsFocusedElement: false))
+        #expect(!AccessibilitySwitch.needsEnhancedFallback(manualAccepted: true, reportsFocusedElement: false))
+        #expect(!AccessibilitySwitch.needsEnhancedFallback(manualAccepted: false, reportsFocusedElement: true))
+        #expect(!AccessibilitySwitch.needsEnhancedFallback(manualAccepted: true, reportsFocusedElement: true))
+    }
+}
