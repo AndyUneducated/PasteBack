@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BUNDLE_ID="${PASTEBACK_BUNDLE_ID:-io.github.andyuneducated.PasteBack}"
-VERSION="${PASTEBACK_VERSION:-0.1.1}"
+VERSION="${PASTEBACK_VERSION:-0.1.2}"
 IDENTITY="${PASTEBACK_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}"
 if [ -z "$IDENTITY" ]; then
   echo "error: no signing identity found. Set PASTEBACK_SIGN_IDENTITY (see README, 'Signing')." >&2
