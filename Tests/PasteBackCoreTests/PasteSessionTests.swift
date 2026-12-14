@@ -18,7 +18,9 @@ import Testing
         // Real order (milestone 0, confirmed end to end): the observer, created
         // last, is called first; the interceptor right after it.
         session.observerPress(timestamp: ts)
-        return session.interceptorPress(timestamp: ts)
+        let swallowed = session.interceptorPress(timestamp: ts)
+        env.advance(0)   // the decision runs after the tap callback has returned
+        return swallowed
     }
 
     @Test func firstPressEnablesInterceptorAndPostsNothing() {
@@ -182,6 +184,7 @@ import Testing
         env.frontmostAppID = env.ownAppID
         first(); press(2); env.advance(200)
         #expect(env.log.isEmpty)
+        #expect(session.state == .idle)
     }
 
     @Test func noUndoWhenSessionEndsBeforePost() {
@@ -318,12 +321,39 @@ import Testing
         #expect(session.state == .active)
     }
 
-    @Test func pressesSwallowedUntilRestoreAfterCycling() {
+    @Test func pressAfterCyclingRestoresThenPastes() {
         first(); press(2); env.advance(200)
         session.otherInput()                   // session over, Command still held, B on the clipboard
-        #expect(press(3))                      // would natively paste B again: swallowed
-        env.advance(400)                       // restore has run
+        #expect(press(3))                      // a native paste now would insert B again
+        #expect(env.actions.suffix(2) == ["restore", "paste"])   // so: restore first, then paste
         #expect(!press(4))
+    }
+
+    @Test func interceptorCallbackNeverDecidesInline() {
+        first()
+        session.observerPress(timestamp: 2)
+        #expect(session.interceptorPress(timestamp: 2))
+        #expect(env.log.isEmpty)               // nothing happens inside the tap callback
+        env.advance(0)
+        #expect(env.actions == ["snapshot", "undo"])
+    }
+
+    @Test func clipboardChangedDuringChecksSendsNoUndo() {
+        first()
+        env.onSnapshot = { [env] in env.clipboardChangeCount += 1 }
+        press(2); env.advance(200)
+        #expect(!env.actions.contains("undo"))
+        #expect(session.state == .passive)
+    }
+
+    @Test func oldStepDoesNotTouchANewSession() {
+        first(); press(2)
+        env.advance(30)
+        env.clipboardChangeCount += 1          // a foreign copy: the old step will abort
+        session.commandUp(); session.commandDown()
+        session.observerPress(timestamp: 9)    // new hold, new session
+        env.advance(200)
+        #expect(session.state == .active)
     }
 
     @Test func frozenInterceptorDisabledAfterCommandUp() {

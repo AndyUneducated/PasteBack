@@ -47,11 +47,17 @@ final class FocusInspector: @unchecked Sendable {
         AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     }
 
-    private func watchFocus(pid: pid_t) {
+    /// Stops watching focus changes (Enabled switched off).
+    func stop() {
         if let observer {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
             self.observer = nil
         }
+        cachedElement = nil
+    }
+
+    private func watchFocus(pid: pid_t) {
+        stop()
         observedPID = pid
         var created: AXObserver?
         let callback: AXObserverCallback = { _, _, _, refcon in
@@ -84,7 +90,10 @@ final class FocusInspector: @unchecked Sendable {
     }
 
     private func classify(pid: pid_t, bundleID: String?) -> FocusAnswer {
-        guard !TerminalRule.isTerminalApp(bundleID: bundleID),
+        // One overall budget: each call below has its own 100 ms timeout, and
+        // a hung app must not add them up.
+        let deadline = Date().addingTimeInterval(TimeInterval(Self.queryTimeout))
+        guard pid != 0, !TerminalRule.isTerminalApp(bundleID: bundleID),
               let element = focusedElement(pid: pid),
               let role = attribute(element, kAXRoleAttribute) as? String,
               Self.textRoles.contains(role) else { return .notText }
@@ -94,8 +103,9 @@ final class FocusInspector: @unchecked Sendable {
         // Read-only fields report their value as not settable.
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success,
-              settable.boolValue else { return .notText }
-        if TerminalRule.isEmbeddedTerminal(classLists: classLists(from: element)) { return .notText }
+              settable.boolValue, Date() < deadline else { return .notText }
+        guard let lists = classLists(from: element, deadline: deadline),
+              !TerminalRule.isEmbeddedTerminal(classLists: lists) else { return .notText }
         return .textControl(id: AnyHashable(ElementID(element: element)))
     }
 
@@ -111,14 +121,17 @@ final class FocusInspector: @unchecked Sendable {
 
     /// DOM class lists of the element and its nearest ancestors. Only web
     /// content has them; native controls return nothing after one call.
-    private func classLists(from element: AXUIElement) -> [[String]] {
+    /// Returns nil when the deadline passes before the walk is complete.
+    private func classLists(from element: AXUIElement, deadline: Date) -> [[String]]? {
         guard let own = attribute(element, "AXDOMClassList") as? [String] else { return [] }
         var lists = [own]
         var current = element
         for _ in 0..<Self.ancestorDepth {
+            guard Date() < deadline else { return nil }
             guard let parent = attribute(current, kAXParentAttribute),
                   CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
             current = parent as! AXUIElement
+            AXUIElementSetMessagingTimeout(current, Self.queryTimeout)
             if let classes = attribute(current, "AXDOMClassList") as? [String] { lists.append(classes) }
         }
         return lists

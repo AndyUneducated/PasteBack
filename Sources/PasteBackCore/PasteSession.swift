@@ -45,6 +45,7 @@ public final class PasteSession {
     private var firstStepFocusID: AnyHashable?
     private var index = 0                     // history index of what is in the document now
     private var stepsRun = 0
+    private var sessionID = 0                 // lets a step that outlives its session know it did
     private var pendingPresses = 0
     private var deciding = false
     private var expiryTimer: Cancellable?
@@ -92,17 +93,30 @@ public final class PasteSession {
         lastInterceptedTimestamp = timestamp
         switch state {
         case .active:
+            // Only queue here: this runs inside the tap callback, which must
+            // return at once. The decision runs right after, on the session
+            // queue, so the taps stay free to report input that arrives while
+            // it is being made (D9).
             pendingPresses += 1
             restartExpiry()
-            pump()
+            env.after(milliseconds: 0) { [weak self] in self?.pump() }
             return true
         case .frozen:
             return true
         case .idle, .passive:
             // After cycling, the older entry is still on the clipboard until
-            // the restore runs; a native paste now would insert it again.
-            return restorePending
+            // the restore runs; a native paste now would insert it again. So
+            // restore first, then paste on the user's behalf.
+            guard restorePending else { return false }
+            env.after(milliseconds: 0) { [weak self] in self?.restoreThenPaste() }
+            return true
         }
+    }
+
+    private func restoreThenPaste() {
+        guard restorePending, !stepInFlight else { return }   // mid-step: drop the press
+        restoreNow()
+        if env.commandIsPhysicallyDown && !env.secureInputIsOn { env.postPaste() }
     }
 
     /// The interceptor saw an auto-repeat of V. Returns true to swallow it.
@@ -147,6 +161,7 @@ public final class PasteSession {
 
     private func startSession(timestamp: UInt64) {
         state = .active
+        sessionID += 1
         holdConsumed = true
         firstTimestamp = timestamp
         lastInterceptedTimestamp = timestamp
@@ -294,6 +309,8 @@ public final class PasteSession {
         if firstStep {
             guard env.takeSnapshot() else { fail(); return }
             guard state == .active, inputStillBelongsToThisSession else { endSession(); return }
+            // The snapshot can take a while; make sure it is still our clipboard.
+            guard env.clipboardChangeCount == expectedChangeCount else { fail(); return }
             firstStepFocusID = focusID
         }
 
@@ -309,6 +326,7 @@ public final class PasteSession {
         stepInFlight = true
         stepsRun += 1
         onEvent?("step \(stepsRun)")
+        let session = sessionID
         env.postUndo()
         env.after(milliseconds: timings.undoToWrite) { [self] in
             guard env.clipboardChangeCount == expectedChangeCount else {
@@ -316,13 +334,13 @@ public final class PasteSession {
                 // do not restore over it.
                 env.discardSnapshot()
                 wroteClipboard = false
-                if state == .active { state = .frozen; pendingPresses = 0 }
+                if sessionID == session, state == .active { state = .frozen; pendingPresses = 0 }
                 finishStep()
                 return
             }
             lastWriteChangeCount = env.write(entry)
             wroteClipboard = true
-            index += 1
+            if sessionID == session { index += 1 }
             env.after(milliseconds: timings.writeToPaste) { [self] in
                 env.postPaste()
                 env.after(milliseconds: timings.stepGap) { [self] in finishStep() }

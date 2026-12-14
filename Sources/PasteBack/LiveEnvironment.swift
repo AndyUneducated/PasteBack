@@ -16,9 +16,6 @@ final class LiveEnvironment: SessionEnvironment {
     private let keys: KeyPoster
     weak var taps: EventTaps?
 
-    /// Frontmost application, updated from workspace notifications.
-    let frontmost = Locked<(pid: pid_t, bundleID: String?)>((0, nil))
-
     init(queue: DispatchQueue, clipboard: SystemClipboard, focus: FocusInspector, keys: KeyPoster) {
         self.queue = queue
         self.clipboard = clipboard
@@ -30,15 +27,17 @@ final class LiveEnvironment: SessionEnvironment {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
     }
     var secureInputIsOn: Bool { IsSecureEventInputEnabled() }
-    var frontmostAppID: Int32 { frontmost.get().pid }
+    /// Read live, not from a notification: another app can come to the front
+    /// without any key or mouse event, and the notification may lag behind.
+    var frontmostAppID: Int32 { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0 }
     var ownAppID: Int32 { ProcessInfo.processInfo.processIdentifier }
     var inputEpoch: Int { taps?.inputEpoch.get() ?? 0 }
 
     var cachedFocusID: AnyHashable? { focus.cachedFocusID }
     func focusedControl() -> FocusAnswer {
-        let app = frontmost.get()
+        let app = NSWorkspace.shared.frontmostApplication
         let started = Date()
-        let answer = focus.focusedControl(pid: app.pid, bundleID: app.bundleID)
+        let answer = focus.focusedControl(pid: app?.processIdentifier ?? 0, bundleID: app?.bundleIdentifier)
         DebugLog.write("focus \(answer == .notText ? "notText" : "text") ms=\(Int(Date().timeIntervalSince(started) * 1000))")
         return answer
     }

@@ -23,6 +23,7 @@ final class FakeEnvironment: SessionEnvironment {
     var cachedFocusID: AnyHashable? = AnyHashable("field")
     var focusAnswer: FocusAnswer = .textControl(id: AnyHashable("field"))
     var onFocusQuery: (() -> Void)?
+    var onSnapshot: (() -> Void)?
     var clipboardChangeCount = 10
     var matchesNewest = true
     var snapshotOK = true
@@ -31,7 +32,7 @@ final class FakeEnvironment: SessionEnvironment {
 
     func focusedControl() -> FocusAnswer { onFocusQuery?(); return focusAnswer }
     func clipboardMatchesNewestEntry() -> Bool { matchesNewest }
-    func takeSnapshot() -> Bool { if snapshotOK { hasSnapshot = true; log.append("snapshot") }; return snapshotOK }
+    func takeSnapshot() -> Bool { onSnapshot?(); if snapshotOK { hasSnapshot = true; log.append("snapshot") }; return snapshotOK }
     func write(_ entry: ClipEntry) -> Int {
         clipboardChangeCount += 1
         log.append("write:\(entry.plainText)")

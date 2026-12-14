@@ -148,7 +148,9 @@ No clipboard content is read, no accessibility query is made, nothing is posted.
   the interceptor has not reported 30 ms after the observer saw it was pasted
   natively: the session goes passive, or frozen if a step has run.
 - Callbacks run on one dedicated thread, never the main thread, and only inspect
-  the event and update small state. Steps run on a separate serial worker.
+  the event and update small state. A swallowed press is only queued inside the
+  callback; its decision (6.4) and step run afterwards on the session queue, so
+  the taps stay free to report input that arrives meanwhile.
 - If the system disables a tap: re-enable it and end the session.
 
 Milestone 0 confirmed this arrangement (`docs/milestone-0.md`); the fallback
@@ -167,7 +169,7 @@ removed as soon as the Accessibility permission is revoked.
 | First press | Native. Observer starts the session (6.2). |
 | Later qualifying Cmd+V, session active | Swallowed, queued for the worker (6.4). |
 | Later qualifying Cmd+V, session frozen | Swallowed, dropped. |
-| Later qualifying Cmd+V, session passive or ended | Native. |
+| Later qualifying Cmd+V, session passive or ended | Native. Exception: if a session of this hold wrote the clipboard and the restore has not run yet, PasteBack restores first and then posts the paste itself, so the older entry is not inserted again. |
 | Auto-repeat of V | Native. Session goes passive (frozen if a step ran). |
 | Any other key-down, any other modifier change | Native. Session ends. |
 | Mouse-down, frontmost app change | Session ends. |
@@ -477,7 +479,7 @@ approach A (never undo).
 - Chromium/Electron apps: accessibility is switched on in them; cycling is
   unavailable for 1–3 s after such an app first comes to the front.
 - One cycling session per Command hold. After it ends, further V presses in the
-  same hold are native, and within 300 ms may paste the older entry.
+  same hold paste the newest entry.
 - Pausing more than 3 s between presses ends the session.
 - Images are not kept in history. With an image on the clipboard, Cmd+V is
   native and cycling is unavailable.

@@ -38,8 +38,9 @@ watches the keyboard.
   listens; it cannot change or delay it.
 - A **later V in the same hold** is intercepted. If every check below passes,
   PasteBack sends **Cmd+Z** (undo the paste), puts the older entry on the
-  clipboard, and sends **Cmd+V**. If any check fails it gets out of the way and
-  the key press does what it would do without PasteBack.
+  clipboard, and sends **Cmd+V**. If a check fails before anything was replaced,
+  the press becomes the ordinary repeated paste it would be without PasteBack.
+  If it fails after a replacement, further presses in that hold do nothing.
 - When you let go, the clipboard is put back exactly as it was.
 
 PasteBack **never reads your documents**: not the text, not the caret position.
@@ -121,7 +122,7 @@ tccutil reset Accessibility io.github.andyuneducated.PasteBack
 
 | Item | |
 |---|---|
-| Enabled | Off: PasteBack stops watching; Cmd+V is entirely native |
+| Enabled | Off: PasteBack stops watching the keyboard, the clipboard and focus; Cmd+V is entirely native |
 | History Size | 5 / 10 / **20** / 50 / 100 entries |
 | Max Item Size | 1 / 5 / **20** / 50 / 100 MB; larger copies are not recorded |
 | Max Total Size | 50 / 100 / **200** / 500 MB / 1 GB; oldest entries are dropped first |

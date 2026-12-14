@@ -37,8 +37,9 @@ final class KeyResolver: @unchecked Sendable {
             }
         }
         func find(_ character: String) -> CGKeyCode? {
+            // No fallback to the unmodified layout: a key that is "z" only without
+            // Command would be some other shortcut when posted with Command.
             KeyCodeSearch.keyCode(producing: character) { translate($0, command) }
-                ?? KeyCodeSearch.keyCode(producing: character) { translate($0, 0) }
         }
         codes.set((find("v"), find("z")))
         DebugLog.write("keys v=\(String(describing: vKeyCode)) z=\(String(describing: zKeyCode))")

@@ -73,6 +73,7 @@ final class AppController {
         Thread.sleep(forTimeInterval: 0.15)
         queue.sync { session.shutdown() }
         taps.stop()
+        queue.sync { focus.stop() }
         pollTimer?.cancel()
         pollTimer = nil
         for observer in observers {
@@ -96,7 +97,6 @@ final class AppController {
 
     private func frontmostChanged(to app: NSRunningApplication?) {
         let pid = app?.processIdentifier ?? 0
-        environment.frontmost.set((pid, app?.bundleIdentifier))
         queue.async { [session, focus] in
             session.appChanged()
             focus.appActivated(pid: pid)
