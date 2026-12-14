@@ -308,6 +308,9 @@ import Testing
     @Test func historyOrderUnchangedAfterSession() {
         first(); press(2); env.advance(200); session.commandUp(); env.advance(1000)
         #expect(history.entries.map(\.plainText) == ["C", "B", "A"])
+        // And the next hold starts from the newest entry again, not from where the last one stopped.
+        session.commandDown(); session.observerPress(timestamp: 20); press(21); env.advance(200)
+        #expect(env.actions.suffix(3) == ["undo", "write:B", "paste"])
     }
 
     @Test func secondSessionInSameHoldNotStarted() {

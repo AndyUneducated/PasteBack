@@ -12,14 +12,22 @@ public enum ClipboardFilter {
     /// - Parameters:
     ///   - types: every type identifier on the clipboard's first item.
     ///   - plainText: the clipboard's plain-text representation, if any.
+    ///   - maxBytes: the per-item limit. Reading stops as soon as it is
+    ///     exceeded, so an oversized copy is not pulled into memory in full.
     ///   - data: reads the data for one type; called only for rich text types.
-    public static func entry(types: [String], plainText: String?, data: (String) -> Data?) -> ClipEntry? {
+    public static func entry(types: [String], plainText: String?, maxBytes: Int = .max,
+                             data: (String) -> Data?) -> ClipEntry? {
         let present = Set(types)
         guard present.isDisjoint(with: fileTypes), present.isDisjoint(with: skipMarkers) else { return nil }
         guard let plainText else { return nil }
+        var total = plainText.utf8.count
+        guard total <= maxBytes else { return nil }
         var reps: [String: Data] = [:]
         for type in richTypes where present.contains(type) {
-            if let d = data(type) { reps[type] = d }
+            guard let d = data(type) else { continue }
+            total += d.count
+            guard total <= maxBytes else { return nil }
+            reps[type] = d
         }
         let entry = ClipEntry(plainText: plainText, richReps: reps)
         return entry.isBlank ? nil : entry

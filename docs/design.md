@@ -401,8 +401,9 @@ Menu bar icon only; no Dock icon; no windows except permission help.
   activates by itself once it is granted.
 - **Clipboard access** (*my call*): if `NSPasteboard.accessBehavior` is "deny",
   show the warning state and explain how to allow it. If it is "ask" or the
-  default, do one deliberate read during onboarding so the system prompt
-  appears, then re-check. Milestone 0 checks this on a fresh user account; the
+  default, do one deliberate read at launch so the system prompt appears then
+  rather than at a later background poll (implemented; not yet observed on a
+  Mac where the prompt actually shows). Milestone 0 checks this on a fresh user account; the
   spike Mac was already set to "always allow".
 
 ## 7. How far the principles are met

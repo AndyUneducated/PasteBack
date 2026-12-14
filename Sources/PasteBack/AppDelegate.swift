@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuBar.warning = nil
             return
         }
+        Permissions.promptForClipboardAccessIfNeeded()
         if Permissions.clipboardAccessDenied {
             menuBar.warning = "Clipboard access is denied — allow it in System Settings › Privacy & Security"
             return

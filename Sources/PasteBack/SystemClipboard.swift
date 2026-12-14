@@ -55,7 +55,8 @@ final class SystemClipboard {
     private func currentEntry() -> ClipEntry? {
         guard let item = pasteboard.pasteboardItems?.first else { return nil }
         let types = (pasteboard.types ?? []).map(\.rawValue)
-        return ClipboardFilter.entry(types: types, plainText: item.string(forType: .string)) { type in
+        return ClipboardFilter.entry(types: types, plainText: item.string(forType: .string),
+                                     maxBytes: history.limits.maxItemBytes) { type in
             item.data(forType: NSPasteboard.PasteboardType(type))
         }
     }
@@ -89,31 +90,42 @@ final class SystemClipboard {
 
     /// Puts an entry on the clipboard, marked transient so other clipboard
     /// managers ignore it. Not recorded in history.
+    ///
+    /// Returns the change count of this write. Clearing takes ownership and
+    /// bumps the count; adding the item does not. If the count has moved again
+    /// by the time the item is written, someone else copied in between, and the
+    /// returned (older) count makes every later "is it still ours?" check fail.
     func write(_ entry: ClipEntry) -> Int {
-        pasteboard.clearContents()
+        let ours = pasteboard.clearContents()
         let item = NSPasteboardItem()
         item.setString(entry.plainText, forType: .string)
         for (type, data) in entry.richReps {
             item.setData(data, forType: NSPasteboard.PasteboardType(type))
         }
         item.setData(Data(), forType: NSPasteboard.PasteboardType(ClipboardFilter.transientMarker))
-        pasteboard.writeObjects([item])
-        lastSeenChangeCount = pasteboard.changeCount
-        return lastSeenChangeCount
+        let written = pasteboard.writeObjects([item])
+        if written && pasteboard.changeCount == ours { lastSeenChangeCount = ours }
+        DebugLog.write("clipboard write ok=\(written) count=\(ours)")
+        return ours
     }
 
     func restoreSnapshot() {
         guard let snapshot else { return }
-        pasteboard.clearContents()
+        let ours = pasteboard.clearContents()
         let items = snapshot.map { reps -> NSPasteboardItem in
             let item = NSPasteboardItem()
             for (type, data) in reps { item.setData(data, forType: type) }
             return item
         }
-        pasteboard.writeObjects(items)
-        lastSeenChangeCount = pasteboard.changeCount
-        if snapshotWasBound { boundChangeCount = lastSeenChangeCount }
+        guard pasteboard.writeObjects(items) else {
+            // Keep the snapshot so a later attempt can still put it back.
+            DebugLog.write("restore failed")
+            return
+        }
         self.snapshot = nil
+        guard pasteboard.changeCount == ours else { return }   // a newer copy won; let the poll record it
+        lastSeenChangeCount = ours
+        if snapshotWasBound { boundChangeCount = ours }
     }
 
     func discardSnapshot() { snapshot = nil }

@@ -13,6 +13,14 @@ final class Permissions: NSObject {
         NSPasteboard.general.accessBehavior == .alwaysDeny
     }
 
+    /// When clipboard access is not yet "always allow", reads the clipboard
+    /// once, deliberately, so that macOS shows its permission prompt now, at
+    /// launch, rather than at some later background poll. The value is ignored.
+    static func promptForClipboardAccessIfNeeded() {
+        guard NSPasteboard.general.accessBehavior != .alwaysAllow, !clipboardAccessDenied else { return }
+        _ = NSPasteboard.general.string(forType: .string)
+    }
+
     /// Shows the system's own Accessibility prompt (once per launch) and the
     /// help window, then calls `onGranted` as soon as the permission is there.
     func requestAccessibility(onGranted: @escaping () -> Void) {

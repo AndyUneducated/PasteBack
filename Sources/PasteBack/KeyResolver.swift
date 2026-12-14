@@ -36,12 +36,10 @@ final class KeyResolver: @unchecked Sendable {
                 return String(utf16CodeUnits: chars, count: length)
             }
         }
-        func find(_ character: String) -> CGKeyCode? {
-            // No fallback to the unmodified layout: a key that is "z" only without
-            // Command would be some other shortcut when posted with Command.
-            KeyCodeSearch.keyCode(producing: character) { translate($0, command) }
-        }
-        codes.set((find("v"), find("z")))
+        // No fallback to the unmodified layout: a key that is "z" only without
+        // Command would be some other shortcut when posted with Command.
+        let keys = KeyCodeSearch.pasteAndUndoKeys { translate($0, command) }
+        codes.set((keys?.paste, keys?.undo))
         DebugLog.write("keys v=\(String(describing: vKeyCode)) z=\(String(describing: zKeyCode))")
     }
 }

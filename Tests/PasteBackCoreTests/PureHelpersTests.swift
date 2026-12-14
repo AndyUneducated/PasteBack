@@ -50,6 +50,24 @@ import Testing
     @Test func concealedRecorded() {
         #expect(make([text, "org.nspasteboard.ConcealedType"], plain: "pw")?.plainText == "pw")
     }
+    @Test func oversizePlainTextReadsNoRichData() {
+        var reads = 0
+        let e = ClipboardFilter.entry(types: [text, "public.rtf"], plainText: String(repeating: "x", count: 2000),
+                                      maxBytes: 1000) { _ in reads += 1; return Data(count: 10) }
+        #expect(e == nil)
+        #expect(reads == 0)
+    }
+    @Test func stopsReadingOnceOverTheLimit() {
+        var reads = 0
+        let e = ClipboardFilter.entry(types: [text, "public.rtf", "com.apple.flat-rtfd", "public.html"], plainText: "hello",
+                                      maxBytes: 1000) { _ in reads += 1; return Data(count: 600) }
+        #expect(e == nil)
+        #expect(reads == 2)
+    }
+    @Test func withinLimitKeepsEverything() {
+        let e = ClipboardFilter.entry(types: [text, "public.rtf"], plainText: "hello", maxBytes: 1000) { _ in Data(count: 600) }
+        #expect(e?.byteSize == 605)
+    }
     @Test func blankNotRecorded() {
         #expect(make([text], plain: " \n") == nil)
     }
@@ -64,6 +82,11 @@ import Testing
     @Test func unresolvedKeyDisablesCycling() {
         #expect(KeyCodeSearch.keyCode(producing: "v") { _ in "x" } == nil)
         #expect(KeyCodeSearch.keyCode(producing: "v") { _ in nil } == nil)
+    }
+    @Test func cyclingNeedsBothKeys() {
+        #expect(KeyCodeSearch.pasteAndUndoKeys { [9: "v", 6: "z"][$0] }.map { [$0.paste, $0.undo] } == [9, 6])
+        #expect(KeyCodeSearch.pasteAndUndoKeys { [9: "v"][$0] } == nil)
+        #expect(KeyCodeSearch.pasteAndUndoKeys { [6: "z"][$0] } == nil)
     }
     @Test func matchIsCaseInsensitive() {
         #expect(KeyCodeSearch.keyCode(producing: "v") { $0 == 47 ? "V" : nil } == 47)

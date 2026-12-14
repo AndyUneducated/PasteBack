@@ -17,9 +17,11 @@ final class EventTaps: @unchecked Sendable {
     private let resolver: KeyResolver
     private let session: PasteSession
 
-    private var observer: CFMachPort?
-    private var interceptor: CFMachPort?
-    private var runLoop: CFRunLoop?
+    // Written on start/stop (main thread), read on the tap thread and the
+    // session queue: guarded by `ports`.
+    private let ports = Locked<(observer: CFMachPort?, interceptor: CFMachPort?, runLoop: CFRunLoop?)>((nil, nil, nil))
+    private var observer: CFMachPort? { ports.get().observer }
+    private var interceptor: CFMachPort? { ports.get().interceptor }
     private let wantInterceptor = Locked(false)
     private var commandWasDown = false
     private var lastModifiers: CGEventFlags = []
@@ -42,7 +44,7 @@ final class EventTaps: @unchecked Sendable {
         var ok = false
         let thread = Thread { [self] in
             ok = createTaps()
-            runLoop = CFRunLoopGetCurrent()
+            ports.mutate { $0.runLoop = CFRunLoopGetCurrent() }
             ready.signal()
             if ok { CFRunLoopRun() }
         }
@@ -54,13 +56,15 @@ final class EventTaps: @unchecked Sendable {
     }
 
     func stop() {
-        for tap in [observer, interceptor] {
+        let old = ports.mutate { current -> (observer: CFMachPort?, interceptor: CFMachPort?, runLoop: CFRunLoop?) in
+            defer { current = (nil, nil, nil) }
+            return current
+        }
+        wantInterceptor.set(false)
+        for tap in [old.observer, old.interceptor] {
             if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         }
-        observer = nil
-        interceptor = nil
-        if let runLoop { CFRunLoopStop(runLoop) }
-        runLoop = nil
+        if let runLoop = old.runLoop { CFRunLoopStop(runLoop) }
     }
 
     func setInterceptorEnabled(_ on: Bool) {
@@ -89,18 +93,23 @@ final class EventTaps: @unchecked Sendable {
         }
         guard let interceptor = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
                                                   options: .defaultTap, eventsOfInterest: keyDown,
-                                                  callback: interceptCallback, userInfo: me),
-              let observer = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                                  callback: interceptCallback, userInfo: me) else { return false }
+        // A new active tap starts enabled; switch it off before anything else.
+        CGEvent.tapEnable(tap: interceptor, enable: false)
+        guard let observer = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
                                                options: .listenOnly, eventsOfInterest: observed,
-                                               callback: observeCallback, userInfo: me) else { return false }
-        self.interceptor = interceptor
-        self.observer = observer
+                                               callback: observeCallback, userInfo: me) else {
+            CFMachPortInvalidate(interceptor)   // never leave an unserviced active tap behind
+            return false
+        }
+        ports.mutate { $0.observer = observer; $0.interceptor = interceptor }
         for tap in [interceptor, observer] {
             CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         }
         CGEvent.tapEnable(tap: interceptor, enable: false)
         CGEvent.tapEnable(tap: observer, enable: true)
-        commandWasDown = CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand)
+        lastModifiers = CGEventSource.flagsState(.combinedSessionState).intersection(Self.modifierMask)
+        commandWasDown = lastModifiers.contains(.maskCommand)
         return true
     }
 
