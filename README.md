@@ -86,7 +86,24 @@ sequenceDiagram
 The full reasoning, including every rule and what was tested, is in
 [docs/design.md](docs/design.md) and [docs/milestone-0.md](docs/milestone-0.md).
 
-## Build and install
+## Download
+
+Requires macOS 27 on Apple silicon.
+
+1. Download `PasteBack-<version>.zip` from the
+   [latest release](https://github.com/AndyUneducated/PasteBack/releases/latest), unzip it,
+   and move `PasteBack.app` to `/Applications`.
+2. Open it. The download is not notarised by Apple, so macOS blocks the first
+   launch: go to **System Settings › Privacy & Security**, scroll down, and click
+   **Open Anyway** next to the PasteBack message. (Or, in Terminal:
+   `xattr -d com.apple.quarantine /Applications/PasteBack.app`.)
+3. Grant **Accessibility** access when PasteBack asks (System Settings › Privacy &
+   Security › Accessibility). It starts working by itself once access is granted.
+
+After updating to a newer release, switch PasteBack off and on again in the
+Accessibility list: macOS ties the permission to the exact build.
+
+## Build from source
 
 Requirements: macOS 27, Xcode with the Swift 6 toolchain, and a code-signing
 identity (see [Signing](#signing)).
@@ -100,6 +117,9 @@ cp -R build/PasteBack.app /Applications/
 open /Applications/PasteBack.app
 ```
 
+`scripts/release.sh <version>` builds the ad-hoc signed archive published under
+Releases.
+
 On first launch PasteBack asks for **Accessibility** access (System Settings ›
 Privacy & Security › Accessibility). It needs it to see Cmd+V and to send the
 undo and paste keys. It starts working by itself once access is granted.
@@ -107,8 +127,8 @@ undo and paste keys. It starts working by itself once access is granted.
 ### Signing
 
 macOS ties the Accessibility permission to the app's signature. An ad-hoc
-signature changes with every build, and the permission silently stops applying,
-so the build script refuses to produce one. It uses the first *Apple
+signature changes with every build, and the permission silently stops applying.
+So for a build you keep rebuilding, the build script uses the first *Apple
 Development* identity in your keychain, or the one named in
 `PASTEBACK_SIGN_IDENTITY` (a self-signed code-signing certificate works too).
 
