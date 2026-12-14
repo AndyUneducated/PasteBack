@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="PasteBack icon" align="right">
+
 # PasteBack
 
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://www.swift.org)
@@ -211,6 +213,7 @@ scripts/e2e.sh      # drives TextEdit and Chrome with real key presses; takes ov
 ```
 
 ```
+scripts/make-icon.swift draws the app icon; Resources/AppIcon.icns is its output
 Sources/PasteBackCore   pure logic: history, the paste-session state machine, rules
 Sources/PasteBack       the app: event taps, clipboard, accessibility, menu
 ```
