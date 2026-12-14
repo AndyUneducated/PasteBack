@@ -21,7 +21,12 @@ public final class PasteSession {
         case frozen
     }
 
-    public private(set) var state: State = .idle
+    public private(set) var state: State = .idle {
+        didSet { if state != oldValue { onEvent?("state \(oldValue) -> \(state)") } }
+    }
+
+    /// Diagnostic hook: state changes and steps, never clipboard content.
+    public var onEvent: ((String) -> Void)?
 
     private let history: HistoryStore
     private let env: SessionEnvironment
@@ -67,9 +72,14 @@ public final class PasteSession {
             guard !holdConsumed else { return }
             startSession(timestamp: timestamp)
         case .active:
-            // A later press the interceptor did not get was pasted natively.
-            if timestamp != firstTimestamp && timestamp != lastInterceptedTimestamp {
-                giveUp(repost: false)
+            // The observer is called before the interceptor. If the interceptor
+            // has still not reported this press shortly afterwards, it missed
+            // it and the press was pasted natively.
+            guard timestamp != firstTimestamp else { return }
+            env.after(milliseconds: timings.missedPressGrace) { [weak self] in
+                guard let self, self.state == .active,
+                      self.firstTimestamp < timestamp, self.lastInterceptedTimestamp < timestamp else { return }
+                self.giveUp(repost: false)
             }
         case .passive, .frozen:
             break
@@ -298,6 +308,7 @@ public final class PasteSession {
     private func runStep(pasting entry: ClipEntry, expectedChangeCount: Int) {
         stepInFlight = true
         stepsRun += 1
+        onEvent?("step \(stepsRun)")
         env.postUndo()
         env.after(milliseconds: timings.undoToWrite) { [self] in
             guard env.clipboardChangeCount == expectedChangeCount else {

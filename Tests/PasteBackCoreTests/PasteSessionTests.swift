@@ -15,9 +15,10 @@ import Testing
     /// First press at timestamp 1; later presses use increasing timestamps.
     func first() { session.observerPress(timestamp: 1) }
     @discardableResult func press(_ ts: UInt64) -> Bool {
-        let swallowed = session.interceptorPress(timestamp: ts)
+        // Real order (milestone 0, confirmed end to end): the observer, created
+        // last, is called first; the interceptor right after it.
         session.observerPress(timestamp: ts)
-        return swallowed
+        return session.interceptorPress(timestamp: ts)
     }
 
     @Test func firstPressEnablesInterceptorAndPostsNothing() {
@@ -221,7 +222,9 @@ import Testing
 
     @Test func missedPressGoesPassiveWithoutRepost() {
         first()
-        session.observerPress(timestamp: 2)   // the interceptor never saw timestamp 2
+        session.observerPress(timestamp: 2)   // the interceptor never gets timestamp 2
+        #expect(session.state == .active)     // it may still arrive: the observer is called first
+        env.advance(50)
         #expect(session.state == .passive)
         #expect(env.log.isEmpty)
     }

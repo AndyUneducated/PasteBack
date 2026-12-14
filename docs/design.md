@@ -144,18 +144,17 @@ No clipboard content is read, no accessibility query is made, nothing is posted.
 
 - If the interceptor also receives the first-press event (same timestamp) it
   passes it through.
-- A later qualifying Cmd+V that the observer sees but the interceptor did not
-  swallow (matched by event timestamp) was pasted natively: the session goes
-  passive, or frozen if a step has run.
+- The observer is called before the interceptor. A later qualifying Cmd+V that
+  the interceptor has not reported 30 ms after the observer saw it was pasted
+  natively: the session goes passive, or frozen if a step has run.
 - Callbacks run on one dedicated thread, never the main thread, and only inspect
   the event and update small state. Steps run on a separate serial worker.
 - If the system disables a tap: re-enable it and end the session.
 
-**Milestone 0 must show** that the interceptor, enabled from the observer
-callback, catches a second V arriving 60 ms or more after the first, and that
-the tap ordering lets the observer see what the interceptor swallowed.
+Milestone 0 confirmed this arrangement (`docs/milestone-0.md`); the fallback
+below was not needed.
 
-**Fallback** if it does not: one always-enabled intercepting tap that returns
+**Fallback** (not used): one always-enabled intercepting tap that returns
 the first press untouched (what the spike used; it worked). Costs of the
 fallback: every key-down on the system passes through PasteBack's callback, so a
 stall in it stalls typing until the system disables the tap; and the tap must be

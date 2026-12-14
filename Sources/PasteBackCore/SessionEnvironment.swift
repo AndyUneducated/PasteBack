@@ -58,5 +58,7 @@ public struct SessionTimings: Sendable {
     public var stepGap = 40
     public var restoreDelay = 300
     public var expiry = 3000
+    /// How long the interceptor has to report a press the observer saw.
+    public var missedPressGrace = 30
     public init() {}
 }
