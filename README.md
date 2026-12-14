@@ -138,10 +138,12 @@ Only what has actually been checked on macOS 27.2.
 | TextEdit | Works | Automated (`scripts/e2e.sh`) |
 | Google Chrome, `<textarea>` | Works | Automated |
 | Google Chrome, read-only input and non-text elements | Stands aside, no undo sent | Automated |
-| Electron apps (Cursor, Claude) | Recognised as text controls; cycling itself not yet checked with the final build | Probe |
-| Apple Notes | Recognised as a text control; cycling not yet checked with the final build | Probe |
-| Microsoft Teams | Not recognised: repeated Cmd+V is native | Probe |
-| Terminals | Excluded on purpose | Unit test of the rule |
+| Apple Notes | Works | Driven with synthetic key presses, once |
+| Safari, `<textarea>` | Works | Driven with synthetic key presses, once |
+| Claude desktop (Electron) | Works | Driven with synthetic key presses, once |
+| Terminal | Stands aside (excluded on purpose): native repeated paste | Driven with synthetic key presses, once |
+| Finder | Stands aside: native paste | Driven with synthetic key presses, once |
+| Microsoft Teams | Not recognised: native repeated paste | Driven with synthetic key presses, once |
 
 ## Limitations
 
